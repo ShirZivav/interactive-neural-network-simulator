@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Explore how excitatory and inhibitory synaptic connections shape neuronal activity in a three-neuron LIF model.">
+  <title>Interactive Neural Network Simulator</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script src="{{ url_for('static', filename='script.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='playback.js') }}" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <svg class="brand-icon" viewBox="0 0 36 36" aria-hidden="true">
+        <path d="M8 9 18 18 28 9 M18 18 28 28 M18 18 8 28" fill="none" stroke="currentColor" stroke-width="2"/>
+        <g fill="#111b2c" stroke="currentColor" stroke-width="2">
+          <circle cx="8" cy="9" r="3"/><circle cx="28" cy="9" r="3"/>
+          <circle cx="18" cy="18" r="5"/><circle cx="8" cy="28" r="3"/><circle cx="28" cy="28" r="3"/>
+        </g>
+      </svg>
+      <span>Neural Network Simulator</span>
+    </div>
+    <nav aria-label="Page navigation">
+      <a href="#experiment">Experiment</a>
+      <a href="#results">Results</a>
+      <a href="#science">Model guide</a>
+    </nav>
+  </header>
+
+  <main class="container">
+    <div class="intro">
+      <h1>Interactive neural network simulator</h1>
+      <p>Explore how three connected neurons respond to external current, excitation and inhibition.</p>
+    </div>
+
+    {% if error %}
+      <div class="error" role="alert"><strong>Check your parameters.</strong> {{ error }} The controls have been reset to their defaults.</div>
+    {% endif %}
+
+    <section class="experiment" id="experiment" aria-label="Network experiment">
+      <div class="panel controls-panel">
+        <h2>Simulation controls</h2>
+        <form method="post" id="simulation-form">
+          <label class="field-label" for="preset">Experiment preset</label>
+          <select id="preset" name="preset">
+            <option value="custom">Custom configuration</option>
+            <option value="excitation">Strong excitation</option>
+            <option value="inhibition">Strong inhibition</option>
+            <option value="combined">Combined excitation and inhibition</option>
+            <option value="disconnected">Disconnected neurons</option>
+          </select>
+
+          <div class="sliders">
+            {% for key, spec in parameters.items() %}
+              <div class="slider-field {{ 'excitatory' if key in ['weight_ab', 'weight_bc'] else 'inhibitory' if key == 'weight_ac' else '' }}">
+                <div class="field-top">
+                  <label for="{{ key }}">{{ spec[3] }}</label>
+                  <output id="{{ key }}-value" for="{{ key }}">{{ settings[key]|int }} {{ spec[4] }}</output>
+                </div>
+                <input type="range" id="{{ key }}" name="{{ key }}" min="{{ spec[0] }}" max="{{ spec[1] }}"
+                       step="1" value="{{ settings[key]|int }}" data-unit="{{ spec[4] }}">
+                <div class="range-ends"><span>{{ spec[0] }} {{ spec[4] }}</span><span>{{ spec[1] }} {{ spec[4] }}</span></div>
+              </div>
+            {% endfor %}
+          </div>
+          <button class="primary" type="submit">Run Simulation <span aria-hidden="true">→</span></button>
+          <button class="secondary" id="reset-parameters" type="button">Reset Parameters</button>
+          <p id="control-status" class="small" aria-live="polite">Adjust the parameters, then run the simulation.</p>
+        </form>
+      </div>
+
+      <div class="panel diagram-panel">
+        <div class="panel-heading">
+          <div><h2>Network connections</h2><p class="small">Preview of the current controls</p></div>
+          <div class="legend"><span><i class="green"></i>Excitatory</span><span><i class="red"></i>Inhibitory</span></div>
+        </div>
+        <div class="network-wrap">
+          <svg id="network-diagram" viewBox="0 0 640 310" role="img" aria-labelledby="diagram-title diagram-description">
+            <title id="diagram-title">Three interconnected LIF neurons</title>
+            <desc id="diagram-description">External current enters neuron A. A excites B, B excites C, and A inhibits C through an effective connection.</desc>
+            <defs>
+              <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="3" markerHeight="3" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#59d9a1"/></marker>
+              <marker id="arrow-input" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#facc15"/></marker>
+              <marker id="stop-red" viewBox="0 0 10 12" refX="8" refY="6" markerWidth="4" markerHeight="4" orient="auto"><path d="M8 0 V12" stroke="#fb7185" stroke-width="2.8"/></marker>
+            </defs>
+            <g fill="none" stroke-linecap="round">
+              <path id="edge-current" d="M16 107 H88" stroke="#facc15" stroke-width="3" marker-end="url(#arrow-input)"/>
+              <path id="edge-ab" d="M160 107 H283" stroke="#59d9a1" stroke-width="5" marker-end="url(#arrow-green)"/>
+              <path id="edge-bc" d="M357 107 H480" stroke="#59d9a1" stroke-width="5" marker-end="url(#arrow-green)"/>
+              <path id="edge-ac" d="M125 143 Q320 270 515 143" stroke="#fb7185" stroke-width="3" stroke-dasharray="8 6" marker-end="url(#stop-red)"/>
+            </g>
+            <g class="node" style="--node-color:#a78bfa">
+              <circle cx="125" cy="107" r="43" class="node-halo"/>
+              <circle cx="125" cy="107" r="35" class="node-ring"/>
+              <text x="125" y="115" class="node-letter">A</text>
+              <text x="125" y="48" class="node-name">Input neuron</text>
+            </g>
+            <g class="node" style="--node-color:#38bdf8">
+              <circle cx="320" cy="107" r="43" class="node-halo"/>
+              <circle cx="320" cy="107" r="35" class="node-ring"/>
+              <text x="320" y="115" class="node-letter">B</text>
+              <text x="320" y="48" class="node-name">Intermediate</text>
+            </g>
+            <g class="node" style="--node-color:#fb923c">
+              <circle cx="515" cy="107" r="43" class="node-halo"/>
+              <circle cx="515" cy="107" r="35" class="node-ring"/>
+              <text x="515" y="115" class="node-letter">C</text>
+              <text x="515" y="48" class="node-name">Output neuron</text>
+            </g>
+            <g class="edge-labels">
+              <text x="52" y="88" id="label-current" fill="#facc15">{{ settings.current|int }} nA</text>
+              <text x="222" y="88" id="label-ab" fill="#59d9a1">+{{ settings.weight_ab|int }} mV</text>
+              <text x="418" y="88" id="label-bc" fill="#59d9a1">+{{ settings.weight_bc|int }} mV</text>
+              <text x="320" y="242" id="label-ac" fill="#fb7185">{{ settings.weight_ac|int }} mV</text>
+              <text x="320" y="268" fill="#a5b5c9" class="diagram-caption">Effective inhibitory pathway</text>
+            </g>
+          </svg>
+        </div>
+        <p class="diagram-note"><span class="delay-icon">1 ms</span> Each spike reaches its connected targets one simulation step later. A zero-weight connection is disabled.</p>
+        <div class="experiment-tip">
+          <h3>Try this experiment</h3>
+          <p>Run <strong>Strong excitation</strong>, then switch to <strong>Strong inhibition</strong>. Compare Neuron C's spike count while A and B keep the same input and excitatory weights.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="results" class="results" aria-label="Simulation results">
+      {% if stats %}
+      <div class="results-heading">
+        <div>
+          <h2>Simulation results</h2>
+          <p class="small">Last run: {{ settings.duration|int }} ms · Input {{ settings.current|int }} nA · A→B {{ settings.weight_ab|int }} mV · B→C {{ settings.weight_bc|int }} mV · A→C {{ settings.weight_ac|int }} mV</p>
+        </div>
+        <a class="download" href="{{ url_for('download', **settings) }}"><span aria-hidden="true">↓</span> Download CSV</a>
+      </div>
+      <div class="stats-grid">
+        {% for name in neurons %}
+          {% set s = stats[name] %}
+          <article class="panel metric-card" style="--node-color:{{ colors[name] }}" data-neuron="{{ name }}">
+            <h3><span class="neuron-dot"></span>Neuron {{ name }}</h3>
+            <div class="primary-metric"><strong data-field="spike_count">{{ s.spike_count }}</strong><span>spikes</span></div>
+            <dl>
+              <div><dt>Firing rate</dt><dd>{{ '%.2f'|format(s.firing_rate) }} Hz</dd></div>
+              <div><dt>Mean voltage</dt><dd>{{ '%.2f'|format(s.mean_voltage) if s.mean_voltage is not none else 'N/A' }}{% if s.mean_voltage is not none %} mV{% endif %}</dd></div>
+              <div><dt>Mean ISI</dt><dd>{% if s.mean_isi is not none %}{{ '%.2f'|format(s.mean_isi) }} ms{% else %}N/A{% endif %}</dd></div>
+            </dl>
+          </article>
+        {% endfor %}
+      </div>
+
+      <section class="panel playback-panel" id="playback" aria-labelledby="playback-title">
+        <div class="panel-heading">
+          <div>
+            <h2 id="playback-title">Watch the network fire</h2>
+            <p class="small">Slow-motion playback of the last completed simulation.</p>
+          </div>
+          <div class="legend">
+            <span><i class="yellow"></i>Spike</span>
+            <span><i class="green"></i>Excitation</span>
+            <span><i class="red"></i>Inhibition</span>
+          </div>
+        </div>
+        <div class="playback-layout">
+          <div class="playback-visual">
+            <svg id="playback-diagram" viewBox="0 0 640 250" role="img" aria-label="Animated synaptic signal transmission between neurons A, B and C">
+              <defs>
+                <marker id="play-arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="3" markerHeight="3" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#59d9a1"/></marker>
+                <marker id="play-arrow-input" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#facc15"/></marker>
+                <marker id="play-stop-red" viewBox="0 0 10 12" refX="8" refY="6" markerWidth="4" markerHeight="4" orient="auto"><path d="M8 0 V12" stroke="#fb7185" stroke-width="2.8"/></marker>
+              </defs>
+              <g fill="none" stroke-linecap="round">
+                <path d="M16 84 H88" stroke="#facc15" stroke-width="3" opacity="{{ 1 if settings.current else 0.24 }}" marker-end="url(#play-arrow-input)"/>
+                <path id="play-edge-ab" class="play-edge" d="M160 84 H283" stroke="#59d9a1" stroke-width="{{ 1.5 + settings.weight_ab * 0.22 }}" opacity="{{ 1 if settings.weight_ab else 0.24 }}" marker-end="url(#play-arrow-green)"/>
+                <path id="play-edge-bc" class="play-edge" d="M357 84 H480" stroke="#59d9a1" stroke-width="{{ 1.5 + settings.weight_bc * 0.22 }}" opacity="{{ 1 if settings.weight_bc else 0.24 }}" marker-end="url(#play-arrow-green)"/>
+                <path id="play-edge-ac" class="play-edge" d="M125 120 Q320 235 515 120" stroke="#fb7185" stroke-width="{{ 1.5 + (settings.weight_ac|abs) * 0.22 }}" stroke-dasharray="8 6" opacity="{{ 1 if settings.weight_ac else 0.24 }}" marker-end="url(#play-stop-red)"/>
+              </g>
+              <g class="edge-labels">
+                <text x="52" y="65" fill="#facc15">{{ settings.current|int }} nA</text>
+                <text x="222" y="65" fill="#59d9a1">{{ '+' ~ settings.weight_ab|int ~ ' mV' if settings.weight_ab else 'Off' }}</text>
+                <text x="418" y="65" fill="#59d9a1">{{ '+' ~ settings.weight_bc|int ~ ' mV' if settings.weight_bc else 'Off' }}</text>
+                <text x="320" y="210" fill="#fb7185">{{ settings.weight_ac|int ~ ' mV' if settings.weight_ac else 'Off' }}</text>
+                <text x="320" y="232" fill="#a5b5c9" class="diagram-caption">Effective inhibitory pathway</text>
+              </g>
+              {% for name, x in [('A', 125), ('B', 320), ('C', 515)] %}
+                <g id="play-node-{{ name }}" class="node playback-node" style="--node-color:{{ colors[name] }}">
+                  <circle cx="{{ x }}" cy="84" r="43" class="node-halo"/>
+                  <circle cx="{{ x }}" cy="84" r="35" class="node-ring"/>
+                  <text x="{{ x }}" y="92" class="node-letter">{{ name }}</text>
+                  <text x="{{ x }}" y="24" class="play-voltage" id="play-voltage-{{ name }}">{{ '%.1f'|format(playback_result.resting_voltage) }} mV</text>
+                  <text x="{{ x }}" y="41" class="play-state" id="play-state-{{ name }}">Resting</text>
+                </g>
+              {% endfor %}
+              <g aria-hidden="true">
+                <circle id="play-pulse-ab" class="play-pulse" r="6" fill="#59d9a1" visibility="hidden"/>
+                <circle id="play-pulse-bc" class="play-pulse" r="6" fill="#59d9a1" visibility="hidden"/>
+                <circle id="play-pulse-ac" class="play-pulse" r="6" fill="#fb7185" visibility="hidden"/>
+              </g>
+            </svg>
+          </div>
+          <div class="playback-readouts">
+            <h3>Activity at the current step</h3>
+            {% for name in neurons %}
+              <div class="play-readout" style="--node-color:{{ colors[name] }}">
+                <div><strong>Neuron {{ name }}</strong><span id="play-count-{{ name }}">0 spikes</span></div>
+                <p id="play-input-{{ name }}" class="small">{{ 'External current: ' ~ settings.current|int ~ ' nA' if name == 'A' else 'No synaptic input' }}</p>
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+        <div class="playback-controls">
+          <div class="playback-timeline">
+            <label for="play-time">Simulation time</label>
+            <output id="play-clock" for="play-time">0 / {{ settings.duration|int }} ms</output>
+            <input id="play-time" type="range" min="0" max="{{ settings.duration|int }}" step="1" value="0">
+          </div>
+          <div class="playback-actions">
+            <button type="button" class="primary" id="play-toggle">▶ Play</button>
+            <button type="button" class="secondary" id="play-step">Step +1 ms</button>
+            <button type="button" class="secondary" id="play-restart">Restart</button>
+            <label for="play-speed" class="speed-control">Playback speed
+              <select id="play-speed">
+                <option value="2">Slow · 2 ms/s</option>
+                <option value="5" selected>Normal · 5 ms/s</option>
+                <option value="8">Fast · 8 ms/s</option>
+              </select>
+            </label>
+          </div>
+          <p class="small" id="play-status" role="status">Paused at the initial resting state.</p>
+        </div>
+        <p class="small playback-explanation">Yellow neurons indicate recorded spikes at the displayed step. A colored pulse travels from its source at time t to its target at t + 1 ms; the activity readouts show the input delivered at that step. Playback is slowed for visibility. Voltages are the recorded post-reset values. Moving the experiment sliders does not change this playback until you run a new simulation.</p>
+        <noscript><p class="small">Enable JavaScript to use interactive playback. The numerical results and plots are still available.</p></noscript>
+      </section>
+
+      <div class="panel graph-panel">
+        <div class="panel-heading"><h2>Membrane potential</h2>
+          <div class="legend"><span><i class="threshold-line"></i> -55 mV threshold</span><span><i class="yellow"></i> Spike event</span></div>
+        </div>
+        <img class="plot-image" src="{{ voltage_plot }}" alt="Calculated membrane voltage over time for neurons A, B and C, with threshold and spike markers.">
+        <p class="small">The colored traces show recorded voltage, including the immediate reset to -70 mV after a spike. Yellow dots mark firing times, not the peak of a biological action potential. A strong single-step synaptic jump can trigger an immediate reset, so a neuron may fire even when its recorded voltage trace stays flat at rest.</p>
+      </div>
+
+      <div class="panel graph-panel">
+        <h2>Spike raster plot</h2>
+        <img class="plot-image raster" src="{{ raster_plot }}" alt="Spike times for the three neurons arranged on a common millisecond time axis.">
+        <p class="small">Each vertical mark is a spike. Compare the rows to see when activity propagates between neurons.</p>
+      </div>
+      {% else %}
+        <div class="panel empty-results">Run a valid simulation to display graphs and statistics.</div>
+      {% endif %}
+    </section>
+
+    <section id="science" class="panel guide">
+      <h2>Understanding the model</h2>
+      <div class="guide-grid">
+        <article>
+          <h3>Integrate, leak, fire</h3>
+          <p>The LIF model accumulates input while voltage leaks toward the resting potential. At -55 mV a spike is recorded, and voltage resets to -70 mV.</p>
+          <div class="equation">V<sub>next</sub> = V + (Δt/τ)(V<sub>rest</sub> − V + RI) + J</div>
+          <p class="small">Δt = 1 ms, τ = 10 ms, R = 1 MΩ; J is the sum of synaptic voltage jumps (mV).</p>
+        </article>
+        <article>
+          <h3>Excitation and inhibition</h3>
+          <p>Positive weights increase the receiving neuron's voltage; negative weights decrease it. A stronger connection contributes a larger change when its source fires. Setting a weight to zero disconnects that pathway.</p>
+          <p class="small">The direct inhibitory arrow from A is an abstract effective pathway for teaching, not a claim that the same biological neuron releases both excitatory and inhibitory transmitters at these synapses.</p>
+        </article>
+        <article>
+          <h3>Reading your results</h3>
+          <p>Firing rate is spikes divided by seconds. Mean voltage includes reset values. Mean interspike interval (ISI) is the average gap between successive spikes, and is undefined for fewer than two spikes.</p>
+          <p class="small">The model has no refractory period or detailed ion-channel dynamics; it is a deterministic educational simulation, not experimental physiological data.</p>
+        </article>
+      </div>
+    </section>
+    <footer>Interactive Neural Network Simulator · Shir Zivav · Python Programming Course</footer>
+  </main>
+  <script id="presets-data" type="application/json">{{ presets|tojson }}</script>
+  <script id="settings-data" type="application/json">{{ settings|tojson }}</script>
+  {% if stats %}
+    <script id="playback-data" type="application/json">{{ playback_result|tojson }}</script>
+  {% endif %}
+</body>
+</html>
