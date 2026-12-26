@@ -279,3 +279,25 @@ Please try running the application using the instructions in this repository.
 If something is unclear, fails, or could be improved, open a GitHub Issue.
 Feedback, responses and subsequent improvements will be documented here
 after review.
+
+
+## Day 09 - Controlled Inhibition Experiment
+
+The project was extended with an interactive research lab for investigating
+the effect of inhibitory synaptic strength on neuronal activity.
+
+The new feature includes:
+
+- 26 independent simulations with inhibitory weights from 0 to -25 mV.
+- Controlled experimental conditions.
+- Firing rate and mean membrane voltage graphs.
+- A quantitative results table.
+- CSV export of experimental results.
+- 20 additional automated tests.
+
+All 61 automated tests passed successfully on Windows using Python 3.14.
+
+The original simulator and animation were preserved.
+
+For the full scientific explanation, implementation details, and AI-assisted
+development documentation, see [Day 09 documentation](DAY09.md).

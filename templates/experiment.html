@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Run a controlled parameter sweep of inhibitory synaptic strength in the three-neuron LIF network.">
+  <title>Inhibition Experiment · Neural Network Simulator</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand lab-brand" href="{{ url_for('index') }}">
+      <svg class="brand-icon" viewBox="0 0 36 36" aria-hidden="true">
+        <path d="M8 9 18 18 28 9 M18 18 28 28 M18 18 8 28" fill="none" stroke="currentColor" stroke-width="2"/>
+        <g fill="#111b2c" stroke="currentColor" stroke-width="2">
+          <circle cx="8" cy="9" r="3"/><circle cx="28" cy="9" r="3"/>
+          <circle cx="18" cy="18" r="5"/><circle cx="8" cy="28" r="3"/><circle cx="28" cy="28" r="3"/>
+        </g>
+      </svg>
+      <span>Neural Network Simulator</span>
+    </a>
+    <nav aria-label="Page navigation">
+      <a href="{{ url_for('index') }}">← Simulator</a>
+      <a class="lab-nav" href="{{ url_for('inhibition_experiment') }}" aria-current="page">Research lab</a>
+    </nav>
+  </header>
+  <main class="container lab-container">
+    <div class="intro">
+      <h1>Inhibition experiment</h1>
+      <p>How does inhibitory synaptic strength influence the firing rate of a downstream neuron?</p>
+    </div>
+
+    {% if error %}
+      <div class="error" role="alert"><strong>Check your parameters.</strong> {{ error }} The controls have been reset to their defaults.</div>
+    {% endif %}
+
+    <section class="lab-layout" aria-label="Controlled inhibition experiment">
+      <div class="panel lab-controls">
+        <h2>Experimental conditions</h2>
+        <p class="small">These four parameters stay constant across every trial.</p>
+        <form action="{{ url_for('inhibition_experiment') }}" method="get">
+          <div class="lab-fields">
+            {% for key, spec in fields.items() %}
+              <div>
+                <label class="field-label" for="lab-{{ key }}">{{ spec[3] }}</label>
+                <div class="lab-number">
+                  <input id="lab-{{ key }}" type="number" name="{{ key }}" value="{{ fixed[key]|int }}"
+                    min="{{ spec[0] }}" max="{{ spec[1] }}" step="1" required>
+                  <span>{{ spec[4] }}</span>
+                </div>
+                <p class="small lab-range">{{ spec[0] }}–{{ spec[1] }} {{ spec[4] }}</p>
+              </div>
+            {% endfor %}
+          </div>
+          <div class="lab-swept">
+            <h3>Variable: A → C inhibition</h3>
+            <p><strong>0 to −{{ max_inhibition }} mV</strong> in 1 mV steps</p>
+            <p class="small">{{ max_inhibition + 1 }} independent simulations, each starting at rest.</p>
+          </div>
+          <button type="submit" class="primary">Run Inhibition Experiment <span aria-hidden="true">→</span></button>
+          <a class="lab-reset" href="{{ url_for('inhibition_experiment') }}">Restore default conditions</a>
+        </form>
+      </div>
+
+      {% if rows %}
+      <div class="panel lab-outcomes">
+        <div class="panel-heading">
+          <div>
+            <h2>Neuron C: response to inhibition</h2>
+            <p class="small">Last run: {{ fixed.current|int }} nA input · A→B {{ fixed.weight_ab|int }} mV · B→C {{ fixed.weight_bc|int }} mV · {{ fixed.duration|int }} ms per trial</p>
+          </div>
+          <div class="legend"><span><i class="red"></i>Inhibitory pathway</span></div>
+        </div>
+        <div class="lab-metrics">
+          <div class="lab-metric">
+            <span>No inhibition (0 mV)</span>
+            <strong>{{ '%.2f'|format(summary.baseline) }} <small>Hz</small></strong>
+          </div>
+          <div class="lab-metric">
+            <span>Strongest inhibition (−{{ max_inhibition }} mV)</span>
+            <strong>{{ '%.2f'|format(summary.strongest) }} <small>Hz</small></strong>
+          </div>
+          <div class="lab-metric">
+            <span>Endpoint rate change</span>
+            <strong>{{ '%+.2f'|format(summary.change_hz) }} <small>Hz</small></strong>
+            <span>{% if summary.reduction_pct is none %}Relative change N/A: baseline is zero{% else %}{{ '%.1f'|format(summary.reduction_pct|abs) }}% {% if summary.reduction_pct < 0 %}increase{% else %}reduction{% endif %}{% endif %}</span>
+          </div>
+        </div>
+        <img class="plot-image lab-plot" src="{{ plot }}"
+             alt="Two plots showing Neuron C firing rate and mean membrane voltage for inhibitory weight magnitudes from zero to twenty-five millivolts. Exact values appear in the results table below.">
+        <p class="small">Each dot represents a separate simulated trial. The horizontal axis shows the magnitude of the inhibitory weight: 25 mV means a signed weight of −25 mV. The dashed line marks the resting potential in the voltage plot.</p>
+      </div>
+      {% else %}
+      <div class="panel lab-empty">
+        <h2>No experiment results</h2>
+        <p>Enter valid experimental conditions and run the experiment.</p>
+      </div>
+      {% endif %}
+    </section>
+
+    {% if rows %}
+    <section class="panel lab-results-table">
+      <div class="panel-heading">
+        <div>
+          <h2>Trial results</h2>
+          <p class="small">One row per weight. Neuron A: {{ '%.2f'|format(summary.a_rate) }} Hz · Neuron B: {{ '%.2f'|format(summary.b_rate) }} Hz (constant across trials).</p>
+        </div>
+        <a class="download" href="{{ url_for('download_experiment', **fixed) }}"><span aria-hidden="true">↓</span> Download Experiment CSV</a>
+      </div>
+      <div class="lab-table-scroll" tabindex="0" role="region" aria-label="Scrollable table of 26 inhibition experiment results">
+        <table class="lab-table">
+          <thead>
+            <tr>
+              <th scope="col">A→C weight (mV)</th>
+              <th scope="col">A rate (Hz)</th>
+              <th scope="col">B rate (Hz)</th>
+              <th scope="col">C rate (Hz)</th>
+              <th scope="col">C spikes</th>
+              <th scope="col">C mean voltage (mV)</th>
+              <th scope="col">C mean ISI (ms)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in rows %}
+            <tr data-weight="{{ row.weight_ac }}">
+              <th scope="row">{{ row.weight_ac }}</th>
+              <td>{{ '%.2f'|format(row.stats.A.firing_rate) }}</td>
+              <td>{{ '%.2f'|format(row.stats.B.firing_rate) }}</td>
+              <td class="lab-c-value">{{ '%.2f'|format(row.stats.C.firing_rate) }}</td>
+              <td>{{ row.stats.C.spike_count }}</td>
+              <td>{{ '%.2f'|format(row.stats.C.mean_voltage) }}</td>
+              <td>{{ '%.2f'|format(row.stats.C.mean_isi) if row.stats.C.mean_isi is not none else 'N/A' }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <p class="small">The CSV also records the fixed conditions, spike counts and mean voltages and ISIs for all three neurons. N/A means fewer than two spikes.</p>
+    </section>
+    {% endif %}
+
+    <section class="panel guide">
+      <h2>Understanding the experiment</h2>
+      <div class="guide-grid">
+        <article>
+          <h3>One variable at a time</h3>
+          <p>The independent variable is the inhibitory A→C weight. The response measures are C's firing rate and recorded mean voltage. Input current, excitatory weights and trial duration are controlled variables.</p>
+        </article>
+        <article>
+          <h3>Why A and B stay constant</h3>
+          <p>The inhibitory connection acts only on C. This feedforward network has no feedback from C to A or B, so changing this weight cannot alter their activity in the model.</p>
+        </article>
+        <article>
+          <h3>Interpreting the result</h3>
+          <p>Inhibition often reduces firing, but the shape of the curve depends on the input and timing of spikes. The mean voltage includes immediate resets after spikes, so it need not change monotonically with inhibition. These deterministic simulations are not experimental recordings or a biological dose-response measurement.</p>
+        </article>
+      </div>
+    </section>
+    <footer>Interactive Neural Network Simulator · Shir Zivav · Python Programming Course</footer>
+  </main>
+</body>
+</html>

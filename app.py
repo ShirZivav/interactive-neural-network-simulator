@@ -12,6 +12,11 @@ from simulation import (
     Settings, export_csv, network_statistics, parse_settings, simulate_network,
 )
 
+from experiment import (
+    FIXED_FIELDS, MAX_INHIBITION, export_sweep_csv, fixed_settings,
+    parse_experiment_settings, run_inhibition_sweep, summarize_sweep,
+)
+
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 16 * 1024
 PLOT_LOCK = Lock()
@@ -97,6 +102,58 @@ def download():
         return str(error), 400
     return Response(export_csv(simulate_network(settings)), mimetype="text/csv",
                     headers={"Content-Disposition": "attachment; filename=neural-network-results.csv"})
+
+
+def make_sweep_plot(rows):
+    """Draw the measured firing rate and voltage of C for each trial."""
+    magnitudes = [row["magnitude"] for row in rows]
+    rates = [row["stats"]["C"]["firing_rate"] for row in rows]
+    voltages = [row["stats"]["C"]["mean_voltage"] for row in rows]
+    with PLOT_LOCK:
+        figure = Figure(figsize=(9, 5.3), facecolor="#111b2c", layout="constrained")
+        rate_ax, voltage_ax = figure.subplots(2, 1, sharex=True)
+        for ax in (rate_ax, voltage_ax):
+            style_axis(ax)
+            ax.set_xlim(-0.5, MAX_INHIBITION + 0.5)
+        rate_ax.plot(magnitudes, rates, color=COLORS["C"], lw=2, marker="o", ms=4)
+        rate_ax.set_ylim(-max(0.05, max(rates) * 0.035), max(1, max(rates) * 1.13))
+        rate_ax.set_ylabel("C firing rate (Hz)", color=COLORS["C"], weight="bold")
+        voltage_ax.plot(magnitudes, voltages, color="#b7a3ff", lw=2, marker="o", ms=4)
+        voltage_ax.axhline(RESTING, color="#a8b8cd", ls="--", lw=1)
+        voltage_ax.set_ylabel("C mean voltage (mV)", color="#b7a3ff", weight="bold")
+        voltage_ax.set_xlabel("Magnitude of inhibitory weight (mV)", color="#d4deeb")
+        voltage_ax.set_xticks(range(0, MAX_INHIBITION + 1, 5))
+        return figure_data(figure)
+
+
+@app.get("/experiment")
+def inhibition_experiment():
+    """A reproducible, read-only experiment with validated URL parameters."""
+    fields = {key: PARAMETERS[key] for key in FIXED_FIELDS}
+    try:
+        settings = parse_experiment_settings(request.args) if request.args else Settings()
+    except ValueError as error:
+        return render_template("experiment.html", fixed=fixed_settings(Settings()),
+                               fields=fields, rows=None, error=str(error),
+                               max_inhibition=MAX_INHIBITION), 400
+
+    rows = run_inhibition_sweep(settings)
+    return render_template("experiment.html", fixed=fixed_settings(settings),
+                           fields=fields, rows=rows, summary=summarize_sweep(rows),
+                           plot=make_sweep_plot(rows), error=None,
+                           max_inhibition=MAX_INHIBITION)
+
+
+@app.get("/experiment/download")
+def download_experiment():
+    """Regenerate the same deterministic parameter sweep as a summary CSV."""
+    try:
+        settings = parse_experiment_settings(request.args)
+    except ValueError as error:
+        return str(error), 400
+    rows = run_inhibition_sweep(settings)
+    return Response(export_sweep_csv(settings, rows), mimetype="text/csv",
+                    headers={"Content-Disposition": "attachment; filename=inhibition-experiment.csv"})
 
 
 if __name__ == "__main__":

@@ -25,6 +25,7 @@
       <a href="#experiment">Experiment</a>
       <a href="#results">Results</a>
       <a href="#science">Model guide</a>
+      <a class="lab-nav" href="{{ url_for('inhibition_experiment') }}">Research lab</a>
     </nav>
   </header>
 
@@ -121,6 +122,8 @@
         <div class="experiment-tip">
           <h3>Try this experiment</h3>
           <p>Run <strong>Strong excitation</strong>, then switch to <strong>Strong inhibition</strong>. Compare Neuron C's spike count while A and B keep the same input and excitatory weights.</p>
+          <a class="lab-link" href="{{ url_for('inhibition_experiment', current=settings.current, weight_ab=settings.weight_ab, weight_bc=settings.weight_bc, duration=settings.duration) }}">Open inhibition experiment <span aria-hidden="true">→</span></a>
+          <p class="small lab-link-note">Compare all 26 inhibitory weights using the other settings from the last completed run.</p>
         </div>
       </div>
     </section>
